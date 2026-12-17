@@ -8,5 +8,7 @@
 .ruff_cache
 .mypy_cache
 .env
+*.db
+data.db
 Dockerfile
 docker-compose.yml

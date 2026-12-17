@@ -1,23 +1,43 @@
-# Flask + Docker + GHCR
+# Flask CRUD + Docker + GHCR
 
-API Flask mínima usada para demonstrar a criação de uma imagem Docker e a
-publicação no [GitHub Container Registry (GHCR)](https://ghcr.io).
+API Flask simples com CRUD de itens, persistência em SQLite e empacotamento com
+Docker, pronta para publicação no [GitHub Container Registry (GHCR)](https://ghcr.io).
 
 ## Endpoints
 
-| Método | Rota      | Descrição                         |
-| ------ | --------- | --------------------------------- |
-| GET    | `/`       | Mensagem de boas-vindas em JSON   |
-| GET    | `/health` | Health check (`{"status":"ok"}`)  |
+| Método | Rota          | Descrição                                      |
+| ------ | ------------- | ---------------------------------------------- |
+| GET    | `/`           | Mensagem de boas-vindas e versão do serviço    |
+| GET    | `/health`     | Health check (`{"status":"ok"}`)               |
+| GET    | `/items`      | Lista todos os itens                           |
+| POST   | `/items`      | Cria um novo item                              |
+| GET    | `/items/<id>` | Retorna um item pelo ID                        |
+| PUT    | `/items/<id>` | Atualiza um item (parcial: `name` e/ou `description`) |
+| DELETE | `/items/<id>` | Remove um item                                 |
+
+### Formato do item
+
+```json
+{
+  "id": 1,
+  "name": "Meu item",
+  "description": "Descrição opcional",
+  "created_at": "2026-01-01T12:00:00Z",
+  "updated_at": "2026-01-01T12:00:00Z"
+}
+```
 
 ## Estrutura
 
 ```
 .
 ├── .github/workflows/docker-publish.yml  # CI: build + push no GHCR
-├── src/ghcr/__init__.py                  # aplicação Flask
+├── src/app/
+│   ├── __init__.py                      # criação da aplicação e ponto de entrada
+│   ├── db.py                            # conexão SQLite, criação da tabela e helpers
+│   └── routes.py                        # rotas/endpoints da API (CRUD)
 ├── Dockerfile                            # build multi-stage com uv
-├── docker-compose.yml                    # execução local do container
+├── docker-compose.yml                    # execução local com volume persistente
 ├── pyproject.toml                        # dependências e metadados
 └── uv.lock                               # lockfile reproduzível
 ```
@@ -26,20 +46,39 @@ publicação no [GitHub Container Registry (GHCR)](https://ghcr.io).
 
 ```bash
 uv sync
-uv run flask --app ghcr run --port 8000 --debug
+uv run flask --app app run --port 8000 --debug
 ```
 
 Ou usando o script definido no `pyproject.toml`:
 
 ```bash
-uv run ghcr
+uv run app
 ```
 
-Teste:
+O banco SQLite é criado automaticamente no arquivo `data.db` (ou no caminho
+definido pela variável de ambiente `DATABASE_PATH`).
+
+## Exemplos de uso (curl)
 
 ```bash
-curl http://localhost:8000/
-curl http://localhost:8000/health
+# Criar
+curl -s -X POST http://localhost:8000/items \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Primeiro item","description":"exemplo"}'
+
+# Listar
+curl -s http://localhost:8000/items
+
+# Buscar por ID
+curl -s http://localhost:8000/items/1
+
+# Atualizar
+curl -s -X PUT http://localhost:8000/items/1 \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Item atualizado"}'
+
+# Remover
+curl -s -X DELETE http://localhost:8000/items/1
 ```
 
 ## Rodando com Docker
@@ -51,8 +90,9 @@ docker compose up --build
 Ou sem o Compose:
 
 ```bash
-docker build -t ghcr-app:local .
-docker run --rm -p 8000:8000 ghcr-app:local
+docker build -t app:local .
+docker run --rm -p 8000:8000 -v app_data:/app/data \
+  -e DATABASE_PATH=/app/data/data.db app:local
 ```
 
 A imagem final roda com usuário não-root, `gunicorn` e health check embutido.
@@ -102,5 +142,7 @@ docker push ghcr.io/SEU_USUARIO/SEU_REPO:latest
 
 ```bash
 docker pull ghcr.io/SEU_USUARIO/SEU_REPO:latest
-docker run --rm -p 8000:8000 ghcr.io/SEU_USUARIO/SEU_REPO:latest
+docker run --rm -p 8000:8000 -v app_data:/app/data \
+  -e DATABASE_PATH=/app/data/data.db \
+  ghcr.io/SEU_USUARIO/SEU_REPO:latest
 ```

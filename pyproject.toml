@@ -1,5 +1,5 @@
 [project]
-name = "ghcr"
+name = "app"
 version = "0.1.0"
 description = "API Flask de exemplo com Docker e publicação no GHCR"
 readme = "README.md"
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-ghcr = "ghcr:main"
+app = "app:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
